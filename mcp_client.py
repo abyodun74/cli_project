@@ -1,6 +1,7 @@
 import sys
 import json
 import asyncio
+from pydantic import AnyUrl
 from typing import Optional, Any
 from contextlib import AsyncExitStack
 from mcp import ClientSession, StdioServerParameters, types
@@ -61,12 +62,14 @@ class MCPClient:
         return result.messages
 
     async def read_resource(self, uri: str) -> Any:
-        result = await self.session().read_resource(uri)
-        text = result.contents[0].text
-        try:
-            return json.loads(text)
-        except (json.JSONDecodeError, AttributeError):
-            return text
+        result = await self.session().read_resource(AnyUrl(uri))
+        resource = result.contents[0]
+        
+        if isinstance(resource, types.TextResourceContents):
+            if resource.mimeType == "application/json":
+                return json.loads(resource.text)
+
+            return resource.text
 
     async def cleanup(self):
         await self._exit_stack.aclose()
